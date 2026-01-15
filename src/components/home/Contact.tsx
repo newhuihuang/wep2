@@ -1,6 +1,11 @@
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { useEffect, useRef } from 'react';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { useEffect, useRef, useState } from 'react';
+import { submitContactMessage } from '@/db/api';
+import { useToast } from '@/hooks/use-toast';
 
 const contactInfo = [
   {
@@ -35,6 +40,15 @@ const contactInfo = [
 
 export default function Contact() {
   const sectionRef = useRef<HTMLDivElement>(null);
+  const { toast } = useToast();
+  const [loading, setLoading] = useState(false);
+  const [formData, setFormData] = useState({
+    name: '',
+    company: '',
+    phone: '',
+    email: '',
+    message: ''
+  });
 
   useEffect(() => {
     const observer = new IntersectionObserver(
@@ -59,6 +73,51 @@ export default function Contact() {
 
     return () => observer.disconnect();
   }, []);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+    if (!formData.name || !formData.phone || !formData.email || !formData.message) {
+      toast({
+        title: '提交失败',
+        description: '请填写所有必填项',
+        variant: 'destructive'
+      });
+      return;
+    }
+
+    setLoading(true);
+    try {
+      await submitContactMessage({
+        name: formData.name,
+        company: formData.company || null,
+        phone: formData.phone,
+        email: formData.email,
+        message: formData.message
+      });
+
+      toast({
+        title: '提交成功',
+        description: '我们会尽快与您联系'
+      });
+
+      setFormData({
+        name: '',
+        company: '',
+        phone: '',
+        email: '',
+        message: ''
+      });
+    } catch (error) {
+      toast({
+        title: '提交失败',
+        description: error instanceof Error ? error.message : '未知错误',
+        variant: 'destructive'
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <section id="contact" ref={sectionRef} className="py-16 xl:py-24 bg-background relative overflow-hidden">
@@ -98,34 +157,80 @@ export default function Contact() {
           ))}
         </div>
 
-        {/* CTA区域 */}
-        <Card className="bg-gradient-to-r from-card to-secondary border-primary/30 overflow-hidden">
-          <CardContent className="p-8 xl:p-12">
-            <div className="flex flex-col xl:flex-row items-center justify-between gap-6">
-              <div className="flex-1 space-y-3 text-center xl:text-left">
-                <h3 className="text-xl xl:text-2xl font-bold text-foreground">
-                  准备好开始合作了吗？
-                </h3>
-                <p className="text-sm xl:text-base text-muted-foreground">
-                  立即联系我们，获取专业的电池解决方案和技术支持
-                </p>
+        {/* 联系表单 */}
+        <Card className="max-w-3xl mx-auto bg-card border-border">
+          <CardContent className="p-6 xl:p-8">
+            <h3 className="text-xl xl:text-2xl font-bold text-foreground mb-6">在线留言</h3>
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="name">姓名 *</Label>
+                  <Input
+                    id="name"
+                    value={formData.name}
+                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                    placeholder="请输入您的姓名"
+                    disabled={loading}
+                    required
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="company">公司</Label>
+                  <Input
+                    id="company"
+                    value={formData.company}
+                    onChange={(e) => setFormData({ ...formData, company: e.target.value })}
+                    placeholder="请输入公司名称（选填）"
+                    disabled={loading}
+                  />
+                </div>
               </div>
-              <div className="flex flex-col xl:flex-row gap-4">
-                <Button
-                  size="lg"
-                  className="bg-primary text-primary-foreground hover:bg-primary/90 glow-effect"
-                >
-                  获取报价
-                </Button>
-                <Button
-                  size="lg"
-                  variant="outline"
-                  className="border-accent text-accent hover:bg-accent hover:text-accent-foreground"
-                >
-                  预约参观
-                </Button>
+              <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="phone">电话 *</Label>
+                  <Input
+                    id="phone"
+                    type="tel"
+                    value={formData.phone}
+                    onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                    placeholder="请输入联系电话"
+                    disabled={loading}
+                    required
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="email">邮箱 *</Label>
+                  <Input
+                    id="email"
+                    type="email"
+                    value={formData.email}
+                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                    placeholder="请输入电子邮箱"
+                    disabled={loading}
+                    required
+                  />
+                </div>
               </div>
-            </div>
+              <div className="space-y-2">
+                <Label htmlFor="message">留言内容 *</Label>
+                <Textarea
+                  id="message"
+                  value={formData.message}
+                  onChange={(e) => setFormData({ ...formData, message: e.target.value })}
+                  placeholder="请描述您的需求或问题"
+                  rows={5}
+                  disabled={loading}
+                  required
+                />
+              </div>
+              <Button
+                type="submit"
+                className="w-full bg-primary text-primary-foreground hover:bg-primary/90 glow-effect"
+                disabled={loading}
+              >
+                {loading ? '提交中...' : '提交留言'}
+              </Button>
+            </form>
           </CardContent>
         </Card>
 
